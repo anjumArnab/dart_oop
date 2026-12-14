@@ -2551,17 +2551,6 @@ void main() {
 
 `T extends Comparable<T>` is a **bound**. It says: `T` must be a subtype of `Comparable<T>`, so inside `largest` the compiler allows `item.compareTo(max)`. Without the bound, `compareTo` would not be available.
 
-### Covariance pitfalls
-
-Dart generics are covariant for convenience: `List<Dog>` is assignable to `List<Animal>`. That is safe for reading (`Animal a = animals[0]`), but unsafe for writing. The runtime inserts a check, so `animals.add(Cat())` throws a `TypeError` because the actual list is a `List<Dog>`.
-
-Practical rules:
-
-- Do not widen a mutable collection just to accept a supertype.
-- Prefer immutable views or copy the collection when you need a different element type.
-- Use `List<Animal>` from the start if you really need to add different animals.
-- If you must narrow a parameter in an override, use the `covariant` keyword; the compiler then inserts a runtime check.
-
 ## Equality, hashCode, Immutability, and copyWith
 
 Value objects should compare by value, not identity. In Dart that means overriding `==` and `hashCode` together.
