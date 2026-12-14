@@ -1367,22 +1367,6 @@ When a subclass redefines a method already defined in its superclass, the overri
 - You may add optional parameters, but you cannot add new required parameters.
 - Annotation: Use `@override` so the analyzer verifies the relationship.
 
-``` dart
-class Animal {
-  Object speak() => '...';
-}
-
-class Dog extends Animal {
-  @override
-  String speak() => 'Woof'; // narrower return type is allowed
-}
-
-void main() {
-  Animal pet = Dog();
-  print(pet.speak()); // Woof - runtime dispatch
-}
-```
-
 Example: Basic Method Overriding
 ``` dart
 // Base database service
@@ -2080,11 +2064,11 @@ The primary importance of interfaces in Dart is to overcome the language's lack 
     
 -   **Achieving Multiple Implementation:** This allows a class to implement multiple contracts simultaneously (e.g., `implements ClassA, ClassB`), effectively letting it inherit specifications from multiple sources.
 
-### Some questions regrading interface    
+### Some questions regarding interfaces    
 
 1. Why Interface Methods Must Be Overridden
 
-When a class implements an interface, it inherits only the abstract signature of the methods, not the complete definition. Since the implementing class is typically a concrete class, it cannot contain abstract methods. Therefore, the concrete class is compulsory to provide a concrete implementation for all inherited abstract methods. In contrast, when a class extends another class, it inherits the complete method definition, making overriding optional.
+When a class implements an interface, it inherits only the abstract signature of the methods, not the complete definition. Since the implementing class is typically a concrete class, it cannot contain abstract methods. Therefore, the concrete class is required to provide a concrete implementation for all inherited abstract methods. In contrast, when a class extends another class, it inherits the complete method definition, making overriding optional.
 
 2. Implementing Multiple Interfaces
 
@@ -2098,7 +2082,7 @@ A class cannot provide two separate implementations with the same name, because 
 
 Constructors of an interface are not called when an implementing class is instantiated. When a class extends a superclass, the superclass's constructor is called to initialize the inherited instance members. When a class implements an interface, the instance members are not inherited. Instead, the implementing class must override the members and is fully responsible for initializing its own instance variables. Therefore, there's no need to call the interface's constructor.
 
-5. Instance Variables in Interface
+5. Instance Variables in Interfaces
 
 When an interface contains instance variables, the implementing class must handle them in one of two ways:
 - Override the variable: Define a variable with the exact same name.
