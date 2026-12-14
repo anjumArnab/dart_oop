@@ -2372,35 +2372,6 @@ A `sealed` class:
 
 Because every subtype is known in the same library, adding a new `PaymentResult` subtype makes an existing non-exhaustive `switch` fail at compile time. That is exactly the safety you want for domain states such as payment results, loading states, or authentication states.
 
-### Trade-offs
-
-- **API stability:** `final` and `interface` protect a public API from fragile external subclasses, but they also reduce flexibility for consumers.
-- **Sealed coupling:** `sealed` gives exhaustive switches, but all subtypes must live in one library. That is great for closed domain models and bad for extensible plugin-style hierarchies.
-- **Base constraints:** `base` preserves invariants, but every subtype must remember to use a compatible modifier.
-- **Overuse:** Modifiers are not a substitute for good design. A plain class is usually enough inside an application; reach for modifiers at library/package boundaries.
-
-### Interview questions
-
-1. **What is the difference between `final class`, `base class`, and `interface class`?**
-   - `final` prevents extension and implementation outside its library.
-   - `interface` prevents extension outside its library but still allows implementation.
-   - `base` allows both, but forces subtypes to be `base`, `final`, or `sealed`.
-
-2. **Why is `sealed` useful with pattern matching?**
-   - The compiler knows all direct subtypes in the library, so a `switch` can be checked for exhaustiveness and can flag a missing case when a subtype is added.
-
-3. **Can a `sealed` class be instantiated?**
-   - No. It is implicitly abstract.
-
-4. **Can an `interface class` be extended inside its own library?**
-   - Yes. The restriction applies outside the library. Inside the library, the author still has full control.
-
-5. **What is a `mixin class`?**
-   - A class that can be used both as a normal class and as a mixin with `with`. It may declare only a trivial generative constructor and cannot extend a class other than `Object`.
-
-6. **What does `base` force on a subtype?**
-   - A subtype must also be `base`, `final`, or `sealed`. This prevents an external subclass from dropping the invariant guarantees of the base class.
-
 ## Pattern Matching and Records
 
 Dart 3 records are anonymous, immutable, structural value types. Patterns destructure values and make `switch` much more expressive. Together they replace a lot of temporary helper classes and manual `if` chains.
@@ -2498,100 +2469,81 @@ Pattern types shown here:
 - **Wildcard:** `_` matches anything.
 - **`if-case`:** runs a pattern test inside an ordinary `if`.
 
-### Trade-offs
-
-- **Records vs classes:** Records are excellent for short-lived return values and DTOs, but they have no behavior and no named type unless you add a `typedef`. A class is better when the value has invariants, methods, or a public API name.
-- **Pattern power vs readability:** Patterns can remove boilerplate, but deeply nested patterns become hard to read. Prefer small `switch` expressions and named extractors.
-- **Sealed + patterns:** Sealed types plus exhaustive switches are a strong combination; they trade extensibility for compile-time safety.
-- **Runtime checks:** A `switch` on `Object` is flexible, but the compiler cannot prove exhaustiveness unless you include a wildcard.
-
-### Interview questions
-
-1. **What is the difference between a record and a class?**
-   - A record is an immutable structural value with no methods or identity; a class can have behavior, constructors, invariants, and a runtime identity.
-
-2. **Are records mutable?**
-   - No. Their fields are final.
-
-3. **How does record equality work?**
-   - It is structural: fields are compared recursively, and equal records have equal hash codes.
-
-4. **Positional vs named records?**
-   - Positional: `(int, String)`, accessed as `$1`, `$2` or destructured. Named: `({int id, String name})`, accessed by name. Named records are usually clearer for public APIs.
-
-5. **What makes a `switch` exhaustive?**
-   - All possible subtypes/values must be covered. `sealed` types help the compiler prove this. A wildcard `_` also makes a switch exhaustive.
-
-6. **What does `when` do in a pattern?**
-   - It adds a guard condition. The case matches only if the pattern matches and the guard is true.
-
-7. **How do you match a map or a list?**
-   - `[int a, int b]` matches a two-element list; `{'type': String type}` matches a map with a `type` key whose value is a `String`.
-
-8. **Can patterns be used outside `switch`?**
-   - Yes, with `if-case`, `for-case`, and destructuring declarations such as `final (a, b) = pair();`.
-
 ## Generics
 
-Generics let a class or function work with many types while preserving type information. Dart generics are **reified**: type arguments exist at runtime, so `List<Dog>` and `List<Cat>` are distinguishable.
+Generics allow a class, function, or collection to work with different data types while maintaining type safety. Instead of creating separate classes or functions for each data type, we can write reusable code using a type parameter such as `T`.
 
 ```dart
-class Box<T> {
-  T value;
-  Box(this.value);
 
-  T get() => value;
-  void set(T value) => this.value = value;
+class User {
+  final String name;
+  User(this.name);
 }
 
+class Order {
+  final int orderId;
+  Order(this.orderId);
+}
+
+// 1. Generic Class
+class DatabaseService<T> {
+  T? data;
+
+  void save(T value) {
+    data = value;
+    print('Data saved successfully');
+  }
+
+  T? get() => data;
+}
+
+// 2. Generic Function with Type Constraint
 T largest<T extends Comparable<T>>(List<T> items) {
   var max = items.first;
+
   for (final item in items) {
     if (item.compareTo(max) > 0) max = item;
   }
+
   return max;
 }
 
-T firstWhere<T>(List<T> items, bool Function(T) test, T fallback) {
+// 3. Generic Function with Fallback
+T firstWhere<T>(
+  List<T> items,
+  bool Function(T) test,
+  T fallback,
+) {
   for (final item in items) {
     if (test(item)) return item;
   }
   return fallback;
 }
 
-class Animal {
-  void speak() => print('...');
-}
-
-class Dog extends Animal {
-  @override
-  void speak() => print('Woof');
-}
-
-class Cat extends Animal {
-  @override
-  void speak() => print('Meow');
-}
-
 void main() {
-  final box = Box<int>(1);
-  box.set(2);
-  print(box.get());
+  // Generic Class
+  final userDB = DatabaseService<User>();
+  userDB.save(User('Arnab'));
+  print(userDB.get()?.name);
 
-  print(largest([3, 9, 4]));
-  print(firstWhere<int>([1, 2, 3], (n) => n.isEven, -1));
+  final orderDB = DatabaseService<Order>();
+  orderDB.save(Order(101));
+  print(orderDB.get()?.orderId);
 
-  // Dart generics are covariant: List<Dog> is a List<Animal>.
-  final List<Animal> animals = <Dog>[Dog()];
-  print(animals.runtimeType); // List<Dog>
-  try {
-    animals.add(Cat()); // Runtime check blocks the unsafe write.
-  } on TypeError catch (e) {
-    print('blocked: ${e.runtimeType}');
-  }
-  for (final animal in animals) {
-    animal.speak();
-  }
+  // Type Constraint
+  print(largest([10, 50, 30]));
+
+  // Fallback
+  print(firstWhere<int>([10, 20, 30], (n) => n > 15, -1));
+
+  // 4. Covariance
+  final DatabaseService<Object> objectDB =
+      DatabaseService<String>();
+
+  objectDB.save('Hello Database');
+
+  // Runtime type
+  print(objectDB.runtimeType);
 }
 ```
 
@@ -2609,36 +2561,6 @@ Practical rules:
 - Prefer immutable views or copy the collection when you need a different element type.
 - Use `List<Animal>` from the start if you really need to add different animals.
 - If you must narrow a parameter in an override, use the `covariant` keyword; the compiler then inserts a runtime check.
-
-### Trade-offs
-
-- **Type safety:** Generics catch many errors at compile time and avoid `dynamic` casts.
-- **Runtime checks:** Covariant writes can still fail at runtime; the check moves the error from compile time to execution.
-- **Complexity:** Overly generic APIs are hard to read. Add type parameters only when they remove real duplication.
-- **Reification cost:** Dart keeps type arguments at runtime, which is convenient but not free.
-
-### Interview questions
-
-1. **What is covariance?**
-   - A type constructor is covariant if `List<Dog>` is a subtype of `List<Animal>`. Dart's generic classes are covariant.
-
-2. **Why can `animals.add(Cat())` fail if `animals` is declared as `List<Animal>`?**
-   - The variable is widened, but the actual object is a `List<Dog>`. The runtime check rejects a `Cat`.
-
-3. **What is a generic bound?**
-   - A constraint on a type parameter, such as `T extends Comparable<T>`, that allows the compiler to use the bound's members.
-
-4. **What is the difference between `dynamic`, `Object?`, and a generic `T`?**
-   - `dynamic` disables static checking; `Object?` is the top type but still checked; `T` preserves the caller's type and is checked at compile time/runtime.
-
-5. **What does the `covariant` keyword do?**
-   - It allows an override to narrow a parameter type, with a runtime check inserted at the call site. It weakens static safety, so use it sparingly.
-
-6. **Are Dart generics erased like Java generics?**
-   - No. Dart generics are reified; type arguments are available at runtime, which is why `runtimeType` can show `List<Dog>` and `is List<Dog>` works.
-
-7. **Can you create a `T()` inside a generic class?**
-   - No. A type parameter is not a constructor. Pass a factory function or a creator object if you need to instantiate `T`.
 
 ## Equality, hashCode, Immutability, and copyWith
 
@@ -2747,35 +2669,6 @@ A common pitfall is a nullable field:
 
 For nullable fields, use a sentinel default, a wrapper such as `Optional<T>`, or generate `copyWith` with a package/code generator that handles the distinction.
 
-### Trade-offs
-
-- **Manual boilerplate:** Writing `==`, `hashCode`, `copyWith`, and `toString` by hand is repetitive. Packages such as `equatable` or code generation can help, at the cost of a dependency/build step.
-- **Immutability cost:** Every change allocates a new object. That is usually cheap and worth it for predictability, but hot paths need measurement.
-- **`runtimeType` vs `is`:** `runtimeType == other.runtimeType` prevents a subclass from comparing equal to its parent. `is` is more permissive but can violate symmetry if subclasses add fields.
-
-### Interview questions
-
-1. **What is the difference between `==` and `identical`?**
-   - `==` is the value-equality operator and can be overridden; `identical` checks reference identity (with special handling for some constants and numbers).
-
-2. **Why must `hashCode` be overridden when `==` is overridden?**
-   - Hash-based collections first find a bucket by hash code. Equal objects with different hash codes would not be found in the same bucket.
-
-3. **Can two unequal objects have the same `hashCode`?**
-   - Yes. That is a collision and is allowed. The reverse is not allowed: equal objects must have equal hash codes.
-
-4. **Why are mutable objects dangerous as `Map` keys or `Set` elements?**
-   - If a field used in `hashCode` changes after insertion, the object is looked up in the wrong bucket and may appear to disappear.
-
-5. **What does `const` canonicalization mean?**
-   - Two constant expressions with the same values can be represented by the same object, so `identical` may return true even without an explicit cache.
-
-6. **What is the nullable `copyWith` problem?**
-   - A parameter `String? nickname` cannot distinguish “not supplied” from “explicitly set to null”. Use a sentinel or an optional wrapper.
-
-7. **Is a `final` list immutable?**
-   - No. `final` prevents reassigning the variable, but the list contents can still change. Use `List.unmodifiable` or a defensive copy.
-
 ## Extensions and Extension Types
 
 ### Extensions
@@ -2863,35 +2756,6 @@ Important details:
 - Two extension types with the same representation are not interchangeable at compile time, even though they look identical at runtime.
 - Extension types are **static-only**: `is UserId` checks the representation type, not a runtime wrapper. For example, `42 is UserId` is `true`, and `UserId(42) is OrderId` is also `true` when both wrap `int`. The compile-time distinction disappears at runtime, so do not use `is` to validate an extension type.
 
-### Trade-offs
-
-- **Extensions:** Very convenient for small helpers, but they can make an API feel larger and can conflict across imports. Do not use them to hide a missing domain type.
-- **Extension types:** Great for type-safe IDs, units, and validated wrappers without allocation. They do not provide runtime type safety, dynamic dispatch, or a place for mutable state.
-- **Discoverability:** Extension methods are only available when the extension is imported. This can confuse teams if extensions are scattered across packages.
-
-### Interview questions
-
-1. **Extension method vs extension type?**
-   - An extension adds static members to an existing type. An extension type creates a new static type with a representation value and zero runtime wrapper.
-
-2. **Are extensions polymorphic?**
-   - No. The compiler chooses the extension from the static type. At runtime there is no extension object.
-
-3. **Can an extension add fields?**
-   - No. It can add methods, getters, setters, operators, and static members.
-
-4. **Can an extension type have fields?**
-   - It has exactly one representation field plus computed getters/methods. It cannot add extra instance state.
-
-5. **Can an extension type implement an interface?**
-   - Yes, but the representation type must already be a subtype of that interface.
-
-6. **What happens to an extension type at runtime?**
-   - It is erased to its representation type. `UserId(42)` is just `42` at runtime.
-
-7. **How do you resolve two conflicting extensions?**
-   - Use an explicit extension override, such as `StringX(value).member`, or hide one import.
-
 ## Mixin Linearization and super Call Chains
 
 When a class uses several mixins, Dart builds a linearized chain. The **last** mixin in the `with` clause is closest to the class and wins for conflicting members.
@@ -2948,36 +2812,6 @@ Document -> C -> B -> A -> Base -> Object
 - `Document.describe()` calls `super.describe()`, which resolves to `C`.
 - `C` calls `super.describe()`, which resolves to `B`, then `A`, then `Base`.
 - The `on Base` constraint guarantees that a `describe()` method exists somewhere above each mixin.
-
-### Trade-offs
-
-- **Reuse:** Mixins share behavior across unrelated class hierarchies without multiple inheritance.
-- **Traceability:** Deep `super` chains are harder to follow than explicit composition. A stack trace can jump through several mixins.
-- **Fragility:** A mixin that assumes a method exists should declare an `on` constraint. Otherwise it is easy to apply it to the wrong class.
-- **State:** Mixins can carry fields, which makes their behavior stateful and potentially surprising. Prefer small, focused mixins.
-
-### Interview questions
-
-1. **What is mixin linearization?**
-   - The process of flattening a class and its mixins into a single ordered chain. Later mixins override earlier ones.
-
-2. **Which mixin wins if two mixins define the same method?**
-   - The last one in the `with` list wins, because it is closest to the class in the linearized chain.
-
-3. **How does `super` work inside a mixin?**
-   - It calls the next implementation in the linearized chain, not necessarily the class's direct superclass.
-
-4. **What does `on` do?**
-   - It restricts where a mixin can be applied and lets the mixin rely on members of the required superclass.
-
-5. **Mixin vs interface vs inheritance?**
-   - Inheritance shares and specializes an is-a relationship. An interface is a contract with no implementation. A mixin shares implementation across unrelated hierarchies.
-
-6. **Can a plain mixin have a constructor?**
-   - No. A `mixin class` may declare only a trivial generative constructor, and it cannot extend a class other than `Object`.
-
-7. **Can you call a specific mixin's implementation directly?**
-   - Not by name in the normal `super` chain. You can restructure with composition or explicit helper methods if you need that control.
 
 ## SOLID Principles
 
@@ -3098,33 +2932,6 @@ void main() {
 - **Interface Segregation Principle (ISP):** Clients should not depend on methods they do not use. `Printer` and `Scanner` are separate instead of one fat `MultiFunctionDevice`.
 - **Dependency Inversion Principle (DIP):** High-level modules should depend on abstractions, not concrete details. `Notifier` depends on `MessageSender`, not `EmailSender`.
 
-### Trade-offs
-
-- **More indirection:** Each abstraction adds a file, a name, and a jump for the reader.
-- **Over-abstraction:** Creating an interface for every class is worse than a small amount of duplication.
-- **YAGNI:** Do not add extension points for changes that are not likely to happen.
-- **Testing benefit:** Abstractions make it easy to inject fakes and test business rules without I/O.
-
-### Interview questions
-
-1. **What does SRP really mean?**
-   - One reason to change, not “one method per class.” Group code that changes for the same reason.
-
-2. **How does OCP work in Dart?**
-   - Use abstractions and composition: a new strategy class implements an existing interface, and the caller does not change.
-
-3. **Give a classic LSP violation.**
-   - A `Square extends Rectangle` where setting width also changes height breaks the rectangle contract. A `Penguin extends Bird` that throws on `fly()` is another example.
-
-4. **What is the difference between ISP and SRP?**
-   - SRP is about a class's responsibilities. ISP is about the interfaces a client depends on; split fat interfaces so clients only see what they need.
-
-5. **What is the difference between DIP and dependency injection?**
-   - DIP is the design principle: depend on abstractions. DI is a technique for supplying those dependencies from outside.
-
-6. **Is SOLID always worth it?**
-   - No. Apply it where change is likely or testing requires seams. Small scripts and stable value objects often do not need five abstractions.
-
 ## Composition over Inheritance
 
 Inheritance is an **is-a** relationship. Composition is a **has-a** relationship. Favor composition when the relationship is not a true subtype or when you need to swap behavior at runtime.
@@ -3176,29 +2983,6 @@ Why composition is often better:
 - You need polymorphic substitution through the supertype.
 - The hierarchy is stable and shallow.
 
-### Trade-offs
-
-- **Composition:** More objects and delegation boilerplate, but flexible and testable.
-- **Inheritance:** Less boilerplate and direct access to protected behavior, but tight coupling and fragile hierarchies.
-- **Mixins:** Good for sharing behavior, but deep linearization has its own cost.
-
-### Interview questions
-
-1. **Why favor composition over inheritance?**
-   - It reduces coupling, avoids fragile base classes, and lets you change behavior at runtime.
-
-2. **When is inheritance the right choice?**
-   - When there is a genuine is-a relationship and the base class is designed for extension.
-
-3. **What is the fragile base class problem?**
-   - A change in a superclass can break subclasses that depend on its implementation details.
-
-4. **Composition vs aggregation?**
-   - Composition implies strong ownership/lifecycle; aggregation means the object is shared or supplied from outside.
-
-5. **Does composition replace inheritance?**
-   - No. Use inheritance for true subtype polymorphism and composition for behavior reuse.
-
 ## Dependency Injection
 
 Dependency injection means a class receives its dependencies from outside instead of creating them internally. Constructor injection is the simplest and most testable form in Dart.
@@ -3241,33 +3025,6 @@ Future<void> main() async {
 
 `main()` acts as the **composition root**: the place where concrete implementations are chosen and wired together. Widgets, controllers, and services should not construct their own infrastructure.
 
-### Trade-offs
-
-- **Explicit dependencies:** Constructor injection makes dependencies visible and tests easy.
-- **Boilerplate:** Every new dependency must be passed through the graph. A DI container can reduce that, but it hides the graph.
-- **Service locator:** Easy to call from anywhere, but it hides dependencies, complicates testing, and makes lifecycle unclear.
-- **Over-abstraction:** Do not create an interface for a stable value object or a pure function.
-
-### Interview questions
-
-1. **What is dependency injection?**
-   - Supplying a class's dependencies from outside rather than letting the class instantiate them.
-
-2. **What is inversion of control?**
-   - The framework or composition root controls object creation and lifecycle; your code receives dependencies instead of creating them.
-
-3. **Constructor vs setter vs method injection?**
-   - Constructor injection makes dependencies required and immutable. Setter/method injection is useful for optional or replaceable dependencies but allows partially initialized objects.
-
-4. **Why is a service locator often discouraged?**
-   - It hides dependencies, makes tests depend on global state, and makes lifecycle/order harder to reason about.
-
-5. **How do you test a class with injected dependencies?**
-   - Pass a fake implementation in the constructor. No mocking framework is required if the interface is small.
-
-6. **How is DI used in Flutter?**
-   - Provider, Riverpod, GetIt, and InheritedWidget are common ways to supply dependencies. The principle is the same: widgets depend on abstractions, and the app wires the concrete implementations.
-
 ## Design Patterns
 
 Design patterns are reusable solutions to recurring design problems. They are not goals in themselves. In Dart, some patterns are built into the language: factory constructors, mixins, first-class functions, and `Stream`s.
@@ -3294,30 +3051,6 @@ void main() {
   print(b.environment); // prod
 }
 ```
-
-**Trade-offs**
-
-- Convenient for process-wide configuration, logging, or caches.
-- Introduces global mutable state and hidden dependencies.
-- Makes tests order-dependent unless you provide a reset/injection seam.
-- In Dart, a singleton is per isolate, not per process.
-
-**Interview questions**
-
-1. **How do you implement a singleton in Dart?**
-   - A private constructor plus a `static final` instance, optionally exposed through a factory constructor.
-
-2. **Is a Dart singleton thread-safe?**
-   - Each isolate has its own memory and its own singleton. Within an isolate, execution is single-threaded, so there is no data race in the Java sense.
-
-3. **Why is singleton often called an anti-pattern?**
-   - It hides dependencies and introduces global mutable state, which hurts testability and makes lifecycle unclear.
-
-4. **Singleton vs static class?**
-   - A singleton is an object that can implement interfaces and be passed around. A static class cannot be instantiated or substituted.
-
-5. **How do you test code that uses a singleton?**
-   - Prefer injecting the dependency. If you must keep the singleton, add a test-only reset or a way to replace the instance.
 
 ### Factory
 
@@ -3364,30 +3097,6 @@ void main() {
 }
 ```
 
-**Trade-offs**
-
-- Centralizes creation and hides concrete types.
-- The `switch` grows every time a format is added.
-- A registry or DI can make it open/closed, at the cost of more indirection.
-- A factory constructor cannot be `async`; use a static async method for asynchronous creation.
-
-**Interview questions**
-
-1. **Factory constructor vs Factory Method pattern?**
-   - A factory constructor is a Dart constructor declared with `factory`; it must return an instance. Factory Method is a design pattern where a method/abstraction decides which concrete type to create.
-
-2. **When should you use a factory?**
-   - When construction needs caching, validation, subtype selection, or a private generative constructor.
-
-3. **Can a factory constructor return a subclass?**
-   - Yes, as long as it returns an instance of the class or a subtype.
-
-4. **Can a factory constructor be asynchronous?**
-   - No. Constructors cannot be `async`. Use a static `Future<T>` method.
-
-5. **How do you add a new format without editing the factory?**
-   - Use a registry map from key to creator function, or let DI supply the factory.
-
 ### Repository
 
 **Intent:** Mediate between the domain and the data layer. The domain asks for objects; the repository hides SQL, HTTP, caching, and serialization.
@@ -3433,33 +3142,6 @@ Future<void> main() async {
   print(await service.nameOf('404'));
 }
 ```
-
-**Trade-offs**
-
-- Decouples business rules from storage and makes tests fast.
-- Adds interfaces, mapping code, and another layer to navigate.
-- A repository should not leak ORM entities or SQL details into the domain.
-- Do not create one generic repository for every table; model repositories around aggregates/use cases.
-
-**Interview questions**
-
-1. **Repository vs DAO?**
-   - A DAO is usually table/ORM-centric; a repository is domain-centric and exposes aggregate operations.
-
-2. **Repository vs service?**
-   - A repository handles persistence. A service coordinates business rules and may use several repositories.
-
-3. **Should a repository return DTOs or domain models?**
-   - Prefer domain models. Map DTOs at the data-layer boundary.
-
-4. **Where does caching belong?**
-   - Often inside the repository implementation or a decorator around it, so the domain stays unaware.
-
-5. **How do you test a service that uses a repository?**
-   - Inject a fake/in-memory repository. No database is needed.
-
-6. **One repository per table or per aggregate?**
-   - Per aggregate/use case. Table-shaped repositories tend to leak persistence details.
 
 ### Strategy
 
@@ -3508,30 +3190,6 @@ void main() {
 }
 ```
 
-**Trade-offs**
-
-- Replaces long `if/else` or `switch` chains with composable objects.
-- Adds classes and indirection for simple cases.
-- In Dart, a function type such as `double Function(double)` can be enough for a lightweight strategy.
-- Selection logic still has to live somewhere: a factory, registry, or DI.
-
-**Interview questions**
-
-1. **Strategy vs State?**
-   - Strategy selects an algorithm; State changes behavior as an object's internal state changes, often with transitions.
-
-2. **Strategy vs template method?**
-   - Strategy uses composition and runtime selection; template method uses inheritance and fixed steps.
-
-3. **Can a strategy be a function in Dart?**
-   - Yes. `typedef Discount = double Function(double total);` is often simpler than a class.
-
-4. **How do you choose a strategy at runtime?**
-   - Pass it from the composition root, look it up in a map, or create it in a factory.
-
-5. **What is the main testing benefit?**
-   - You can test each algorithm in isolation and inject a stub strategy into the context.
-
 ### Observer
 
 **Intent:** Define a one-to-many dependency so that when one object changes, all subscribers are notified.
@@ -3578,30 +3236,6 @@ void main() {
 }
 ```
 
-**Trade-offs**
-
-- Decouples publishers from subscribers.
-- Subscribers can leak if they are never unsubscribed.
-- Notification order and error handling are not obvious.
-- In Dart/Flutter, `Stream`, `StreamController`, `ChangeNotifier`, and `ValueNotifier` are idiomatic alternatives.
-
-**Interview questions**
-
-1. **Observer vs publish/subscribe?**
-   - Observer is usually in-process and direct. Pub/sub often adds a broker and decouples publishers from subscribers even more.
-
-2. **How do you prevent memory leaks?**
-   - Always unsubscribe, use weak references where appropriate, or dispose the subscription/stream.
-
-3. **What happens if one observer throws?**
-   - The remaining observers may not be notified unless you catch errors per observer or use an asynchronous/isolated dispatch model.
-
-4. **Why is `List.of(_observers)` used in `publish`?**
-   - It makes a copy so an observer can unsubscribe during notification without concurrent modification.
-
-5. **How do Dart Streams relate to Observer?**
-   - A `Stream` is a first-class observer/event pipeline with subscription management, transformation, and async support.
-
 ### Adapter
 
 **Intent:** Convert the interface of a class into another interface that clients expect.
@@ -3628,30 +3262,6 @@ void main() {
   logger.log('hello adapter');
 }
 ```
-
-**Trade-offs**
-
-- Integrates a third-party or legacy API without changing callers.
-- Adds a mapping layer and can hide useful features of the adaptee.
-- Too many adapters can make the code harder to trace.
-- In Dart, object adapters are the norm because classes can extend only one class.
-
-**Interview questions**
-
-1. **Adapter vs facade?**
-   - Adapter makes one interface fit another. Facade simplifies a whole subsystem behind a new interface.
-
-2. **Adapter vs decorator?**
-   - Adapter changes the interface; decorator keeps the same interface and adds behavior.
-
-3. **Class adapter vs object adapter?**
-   - A class adapter uses inheritance; an object adapter wraps an instance. Dart favors object adapters because of single inheritance.
-
-4. **When should you use an adapter?**
-   - When integrating a third-party SDK, legacy code, or an API whose interface does not match your domain.
-
-5. **How do you test an adapter?**
-   - Test the mapping logic with a fake adaptee, and keep the third-party boundary as thin as possible.
 
 ## Predict the Output: 10 Puzzles
 
